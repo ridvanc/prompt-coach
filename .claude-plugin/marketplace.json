@@ -1,0 +1,13 @@
+{
+  "name": "prompt-coach",
+  "description": "Learn to write requests Claude gets right the first time.",
+  "owner": { "name": "ridvanc", "url": "https://github.com/ridvanc" },
+  "plugins": [
+    {
+      "name": "prompt-coach",
+      "description": "A one-line coach note on every prompt, and a rewritten request when key points are missing.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

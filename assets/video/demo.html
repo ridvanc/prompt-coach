@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>prompt-coach demo</title>
+<!--
+  Vertical (9:16) demo of prompt-coach. Open in a browser and call render(t) to see the frame at t seconds,
+  or record it with render.js. Language: ?lang=en or ?lang=tr.
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:720px;height:1280px;overflow:hidden;background:#0b1020}
+body{position:relative;font-family:Inter,"DejaVu Sans",sans-serif;color:#e2e8f0;-webkit-font-smoothing:antialiased}
+#bg{position:absolute;inset:0;background:
+  radial-gradient(560px 560px at 6% 2%,rgba(99,102,241,.24),transparent 70%),
+  radial-gradient(600px 600px at 100% 98%,rgba(251,191,36,.13),transparent 70%),
+  linear-gradient(160deg,#0b1020 0%,#141a36 58%,#1b1530 100%)}
+.scene{position:absolute;inset:0;opacity:0}
+.mono{font-family:"JetBrains Mono","DejaVu Sans Mono",monospace}
+.grad{background:linear-gradient(90deg,#fbbf24,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* captions above the terminal */
+.cap{position:absolute;left:44px;right:44px;top:92px;opacity:0}
+.cap .step{font:700 17px "JetBrains Mono",monospace;color:#fbbf24;letter-spacing:.12em;margin-bottom:14px}
+.cap .txt{font-weight:800;font-size:41px;line-height:1.16;color:#f8fafc;letter-spacing:-.015em}
+.cap .txt b{color:#fbbf24;font-weight:800}
+
+/* terminal window */
+.win{position:absolute;left:24px;right:24px;top:318px;height:792px;border-radius:20px;background:rgba(9,13,30,.94);border:1px solid #2a3158;box-shadow:0 34px 90px rgba(0,0,0,.5);overflow:hidden}
+.bar{height:46px;display:flex;align-items:center;gap:9px;padding:0 18px;border-bottom:1px solid #1d2446;position:relative}
+.bar i{width:13px;height:13px;border-radius:50%;display:block}
+.bar span{position:absolute;left:0;right:0;text-align:center;font:500 15px "JetBrains Mono",monospace;color:#64748b}
+.body{padding:24px 26px;font-size:22px;line-height:33px;white-space:pre-wrap}
+.ln{min-height:33px;opacity:0}
+.gap{height:18px}
+.user{color:#a5b4fc}
+.pfx{color:#64748b}
+.muted{color:#94a3b8}
+.it{font-style:italic;color:#94a3b8}
+.caret{display:inline-block;width:12px;height:25px;background:#a5b4fc;vertical-align:-5px;margin-left:2px}
+.spin{color:#f59e0b}
+.dot{color:#e2e8f0}
+.tool{color:#22c55e}
+.slot{position:relative}
+.slot .over{position:absolute;left:0;top:0;opacity:0}
+.pill{display:inline-flex;align-items:center;gap:8px;height:31px;padding:0 14px 0 9px;border-radius:999px;color:#0b1020;font-weight:800;font-size:19px;vertical-align:middle}
+.pill svg{width:18px;height:18px}
+.note{background:#fbbf24}
+.rw{background:#2dd4bf}
+.quote{border-left:3px solid #2dd4bf;padding-left:16px;margin-top:6px}
+.opts{position:relative;overflow:hidden}
+.opt{position:relative;padding-left:26px;color:#94a3b8;height:33px}
+.opt .mark{position:absolute;left:4px;color:#fbbf24;opacity:0}
+.hl{position:absolute;left:-6px;right:-6px;top:0;height:33px;border-radius:7px;background:rgba(251,191,36,.15)}
+.chosen{position:absolute;left:0;top:0;color:#fbbf24;font-weight:700;opacity:0}
+
+/* report */
+.label{font-size:16px;letter-spacing:.14em;color:#64748b;font-weight:700}
+.row{display:grid;grid-template-columns:44px 176px 1fr 76px;align-items:center;height:36px;opacity:0}
+.row .code{color:#fbbf24;font-weight:700}
+.row .track{height:14px;border-radius:7px;background:#1b2245;overflow:hidden;margin-right:14px}
+.row .fill{height:100%;width:0;border-radius:7px;background:#fbbf24}
+.row.week{grid-template-columns:132px 1fr 76px}
+.row.week .fill{background:#2dd4bf}
+.row .num{text-align:right;color:#cbd5e1}
+
+/* footer brand during the terminal scenes */
+#footer{position:absolute;left:0;right:0;top:1146px;display:flex;justify-content:center;align-items:center;gap:12px;opacity:0;font:600 21px Inter,sans-serif;color:#94a3b8}
+#footer svg{width:30px;height:30px}
+
+/* intro and outro */
+.center{position:absolute;left:40px;right:40px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.title{font-size:80px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.tagline{font-size:33px;font-weight:600;line-height:1.25;color:#e2e8f0;max-width:600px}
+.sub{font-size:19px;color:#94a3b8}
+.install-label{font-size:21px;font-weight:700;color:#94a3b8;letter-spacing:.06em}
+.cmd{width:100%;border-radius:16px;background:rgba(9,13,30,.94);border:1px solid #2a3158;padding:20px 22px;text-align:left;font-size:19px;line-height:34px}
+.cmd div{min-height:34px;white-space:pre}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:640px}
+.chip{padding:10px 18px;border-radius:999px;border:1px solid #334155;background:rgba(30,41,59,.55);font-size:20px;font-weight:600;color:#e2e8f0;opacity:0}
+.chip b{color:#fbbf24}
+.url{font-size:24px;color:#2dd4bf}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<script>
+const LANG = (new URLSearchParams(location.search).get("lang") || "en").toLowerCase() === "tr" ? "tr" : "en";
+document.documentElement.lang = LANG;
+
+const TEXT = {
+  en: {
+    tagline: "Write requests Claude gets<br>right the first time.",
+    sub: "plugin for Claude Code",
+    caps: [
+      ["1 / 4", "You write a request, <b>as usual</b>."],
+      ["2 / 4", "The coach names <b>what's missing</b>, before any code."],
+      ["3 / 4", "Two or more points missing? It <b>rewrites your request</b>."],
+      ["4 / 4", "<b>You choose</b> how to go on."],
+      ["GOOD REQUEST", "A complete request goes <b>straight to work</b>."],
+      ["PROGRESS REPORT", "Watch your requests <b>get better</b>, week by week."]
+    ],
+    prompt1: "add a status filter to the orders list",
+    noteLabel: "Coach note",
+    note: ["Say where the filter runs and what follows it:", "\"filter in SQL before paging, so the count, CSV and the scheduled report show the same rows\""],
+    rewriteLabel: "The coach would write",
+    rewrite: ["Add a multi-select Status filter to Orders.", ["Managers see only their store ", "(assumption)"], "Filter runs before paging; CSV, count agree.", "Kept in the URL; Clear keeps the date range.", "Done: query test + screenshot check."],
+    options: ["Continue with the coach version", "Continue with mine", "I'll edit and resend"],
+    going: "Going with the coach version.",
+    prompt2: "add a status filter to the orders list: multi-select, filtered in SQL before paging so count, CSV and the report agree; kept in the URL; an empty result says \"No orders match\"",
+    note2: "Strong request: where the filter runs, what follows it and the empty state are all there.",
+    head: "142 prompts in 30 days",
+    missing: "MOST OFTEN MISSING",
+    points: [["3", "Edge states", 18, 41], ["3c", "Scale", 11, 27], ["5", "Done means", 9, 35]],
+    rewritten: "REWRITTEN BY THE COACH",
+    weeks: [["Week 1", 46], ["Week 2", 34], ["Week 3", 23], ["Week 4", 14]],
+    pct: n => `${n}%`,
+    habit: ["Next week: ", "write the empty and no-permission state in every screen request."],
+    install: "INSTALL IN CLAUDE CODE",
+    chips: ["<b>🧭</b> Coach note on every prompt", "Team rules", "quiet · strict modes", "Progress report", "No dependencies"]
+  },
+  tr: {
+    tagline: "Claude'un ilk seferde doğru<br>anladığı istekler yaz.",
+    sub: "Claude Code eklentisi",
+    caps: [
+      ["1 / 4", "İsteğini <b>her zamanki gibi</b> yazarsın."],
+      ["2 / 4", "Koç, kod yazılmadan önce <b>eksik olanı</b> söyler."],
+      ["3 / 4", "İki veya daha fazla nokta eksikse isteğini <b>yeniden yazar</b>."],
+      ["4 / 4", "Nasıl devam edileceğine <b>sen karar verirsin</b>."],
+      ["İYİ İSTEK", "Eksiksiz bir istek <b>doğrudan işe</b> geçer."],
+      ["İLERLEME RAPORU", "İsteklerin <b>haftadan haftaya</b> güçlenir."]
+    ],
+    prompt1: "sipariş listesine durum filtresi ekle",
+    noteLabel: "Coach notu",
+    note: ["Filtre nerede çalışacak, ona ne uyacak, yaz:", "\"filtre SQL'de sayfalamadan önce çalışsın; sayım, CSV ve zamanlanmış rapor aynı satırları göstersin\""],
+    rewriteLabel: "Coach böyle yazardı",
+    rewrite: ["Listeye çoklu seçimli Durum filtresi ekle.", ["Müdür yalnız kendi şubesini görür ", "(varsayım)"], "Filtre sayfalamadan önce; sayım, CSV uyar.", "URL'de tutulur; Clear tarih aralığını korur.", "Bitti: sorgu testi + ekran görüntüsü."],
+    options: ["Coach versiyonuyla devam", "Benim yazdığımla devam", "Düzenleyip yazacağım"],
+    going: "Coach versiyonuyla devam ediyorum.",
+    prompt2: "sipariş listesine durum filtresi ekle: çoklu seçim; SQL'de sayfalamadan önce çalışsın ki sayım, CSV ve rapor uysun; URL'de tutulsun; sonuç boşsa \"Eşleşen sipariş yok\" yazsın",
+    note2: "Güçlü istek: filtrenin nerede çalıştığı, ona neyin uyduğu ve boş durum belli.",
+    head: "30 günde 142 istek",
+    missing: "EN SIK ATLANANLAR",
+    points: [["3", "Uç durumlar", 18, 41], ["3c", "Ölçek", 11, 27], ["5", "Bitti tanımı", 9, 35]],
+    rewritten: "KOÇUN YENİDEN YAZDIKLARI",
+    weeks: [["1. hafta", 46], ["2. hafta", 34], ["3. hafta", 23], ["4. hafta", 14]],
+    pct: n => `%${n}`,
+    habit: ["Gelecek hafta: ", "her ekran isteğinde boş ve yetkisiz durumu yaz."],
+    install: "CLAUDE CODE'A KUR",
+    chips: ["<b>🧭</b> Her istekte koç notu", "Ekip kuralları", "quiet · strict modları", "İlerleme raporu", "Bağımlılık yok"]
+  }
+}[LANG];
+
+// ---------- timeline helpers: every element's state is a pure function of t ----------
+const tracks = [];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => 1 - Math.pow(1 - x, 3);
+const back = x => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function el(tag, cls, parent, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function fade(e, a, b = 1e9, { d = 0.35, dy = 12 } = {}) {
+  tracks.push(t => {
+    const i = ease(prog(t, a, a + d)), o = ease(prog(t, b - d, b));
+    e.style.opacity = i * (1 - o);
+    e.style.transform = dy ? `translateY(${(1 - i) * dy}px)` : "";
+  });
+}
+// Types text from a at cps characters a second; the caret shows from show to hide.
+function typed(e, caret, text, a, cps, show, hide) {
+  tracks.push(t => {
+    const n = clamp(Math.floor((t - a) * cps), 0, text.length);
+    e.textContent = text.slice(0, n);
+    const typing = t >= a && n < text.length;
+    caret.style.opacity = t < show || t >= hide ? 0 : typing || Math.floor(t * 2.4) % 2 === 0 ? 1 : 0;
+  });
+  return a + text.length / cps;
+}
+const SPIN = "·✢✳✶✻✽";
+function spinner(parent, a, b) {
+  const s = el("div", "over spin", parent);
+  tracks.push(t => {
+    s.textContent = `${SPIN[Math.floor(t / 0.12) % SPIN.length]} Thinking…`;
+    s.style.opacity = t >= a && t < b ? 1 : 0;
+  });
+}
+const COMPASS = `<svg viewBox="-12 -12 24 24"><circle r="9" fill="none" stroke="#0b1020" stroke-width="2.4"/><path d="M0 -6.5 L2.6 0 L0 6.5 L-2.6 0 Z" fill="#0b1020"/></svg>`;
+const LOGO = (size, id) => `<svg width="${size}" height="${size}" viewBox="-70 -70 140 140">
+  <circle r="62" fill="none" stroke="#fbbf24" stroke-width="5"/>
+  <g ${id ? `id="${id}-ring"` : ""}><circle r="48" fill="none" stroke="#fbbf24" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="4 7"/></g>
+  <g ${id ? `id="${id}-needle"` : ""}><path d="M0 -46 L13 0 L0 46 L-13 0 Z" fill="#fbbf24"/><path d="M0 0 L13 0 L0 46 L-13 0 Z" fill="#2dd4bf"/></g>
+  <circle r="5" fill="#0b1020"/></svg>`;
+function spinLogo(id, a) {
+  const needle = document.getElementById(`${id}-needle`), ring = document.getElementById(`${id}-ring`);
+  tracks.push(t => {
+    needle.setAttribute("transform", `rotate(${(1 - back(prog(t, a, a + 1.4))) * -160})`);
+    ring.setAttribute("transform", `rotate(${t * 18})`);
+  });
+}
+function scene(a, b) {
+  const s = el("div", "scene", document.body);
+  fade(s, a, b, { d: 0.4, dy: 0 });
+  return s;
+}
+function windowIn(parent) {
+  const w = el("div", "win", parent);
+  el("div", "bar", w, `<i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>claude</span>`);
+  return el("div", "body mono", w);
+}
+function caption(parent, i, a, b) {
+  const [step, txt] = TEXT.caps[i];
+  const c = el("div", "cap", parent, `<div class="step">${step}</div><div class="txt">${txt}</div>`);
+  fade(c, a, b, { d: 0.35, dy: 16 });
+}
+function promptLine(body, text, { show, start, cps, submit }) {
+  const ln = el("div", "ln", body);
+  el("span", "pfx", ln, "› ");
+  const e = el("span", "user", ln), caret = el("span", "caret", ln);
+  fade(ln, show - 0.2, 1e9, { d: 0.2, dy: 0 });
+  return typed(e, caret, text, start, cps, show, submit);
+}
+const pill = (cls, label) => `<span class="pill ${cls}">${COMPASS}${label}</span>`;
+
+// ---------- scene 0: intro ----------
+{
+  const s = scene(0, 4.0);
+  const c = el("div", "center", s);
+  c.style.top = "300px";
+  const logo = el("div", "", c, LOGO(230, "intro"));
+  const title = el("div", "title grad", c, "prompt-coach"); title.style.marginTop = "46px";
+  const tag = el("div", "tagline", c, TEXT.tagline); tag.style.marginTop = "34px";
+  const sub = el("div", "sub mono", c, TEXT.sub); sub.style.marginTop = "28px";
+  fade(logo, 0.1, 1e9, { d: 0.5, dy: 0 });
+  spinLogo("intro", 0.25);
+  fade(title, 0.7, 1e9, { d: 0.5, dy: 20 });
+  fade(tag, 1.1, 1e9, { d: 0.5, dy: 20 });
+  fade(sub, 1.5, 1e9, { d: 0.5, dy: 12 });
+}
+
+// ---------- footer brand ----------
+{
+  const f = el("div", "", document.body, `${LOGO(30)}<span>prompt-coach</span>`);
+  f.id = "footer";
+  fade(f, 4.0, 40.5, { d: 0.4, dy: 0 });
+}
+
+// ---------- scene 1: a vague request, the note, the rewrite, the choice ----------
+{
+  const s = scene(4.0, 23.0);
+  caption(s, 0, 4.2, 8.3);
+  caption(s, 1, 8.3, 12.7);
+  caption(s, 2, 12.7, 16.9);
+  caption(s, 3, 16.9, 23.0);
+  const body = windowIn(s);
+  promptLine(body, TEXT.prompt1, { show: 4.5, start: 4.9, cps: 22, submit: 7.0 });
+  el("div", "gap", body);
+
+  const slot = el("div", "slot", body);
+  const pillLine = el("div", "ln", slot, pill("note", TEXT.noteLabel));
+  fade(pillLine, 8.2);
+  spinner(slot, 7.1, 8.15);
+  const n1 = el("div", "ln", body, TEXT.note[0]); n1.style.marginTop = "8px";
+  const n2 = el("div", "ln it", body, TEXT.note[1]);
+  fade(n1, 8.5); fade(n2, 8.9);
+  el("div", "gap", body);
+
+  const rwPill = el("div", "ln", body, pill("rw", TEXT.rewriteLabel));
+  fade(rwPill, 12.8);
+  const quote = el("div", "quote", body);
+  fade(quote, 12.95, 1e9, { d: 0.3, dy: 0 });
+  TEXT.rewrite.forEach((line, i) => {
+    const ln = el("div", "ln", quote, Array.isArray(line) ? `${line[0]}<span class="muted">${line[1]}</span>` : line);
+    fade(ln, 13.1 + i * 0.32);
+  });
+  el("div", "gap", body);
+
+  const opts = el("div", "opts", body);
+  const hl = el("div", "hl", opts);
+  const rows = TEXT.options.map(o => {
+    const r = el("div", "opt", opts);
+    const mark = el("span", "mark", r, "›");
+    el("span", "", r, o);
+    return { r, mark };
+  });
+  const chosen = el("div", "chosen", opts, `✓ ${TEXT.options[0]}`);
+  fade(opts, 17.1, 1e9, { d: 0.35, dy: 10 });
+  tracks.push(t => {
+    // the cursor goes down to "mine", back up, and Enter picks the coach version
+    const target = t < 18.3 ? 0 : t < 18.9 ? 1 : 0;
+    const from = t < 18.3 ? 0 : t < 18.9 ? 0 : 1;
+    const start = t < 18.3 ? 0 : t < 18.9 ? 18.3 : 18.9;
+    const pos = from + (target - from) * ease(prog(t, start, start + 0.18));
+    const sel = Math.round(pos);
+    hl.style.transform = `translateY(${pos * 33}px)`;
+    const flash = t >= 19.8 && t < 20.1;
+    hl.style.background = flash ? "rgba(251,191,36,.38)" : "rgba(251,191,36,.15)";
+    const collapse = ease(prog(t, 20.1, 20.45));
+    rows.forEach(({ r, mark }, i) => {
+      const active = i === sel;
+      r.style.color = active ? "#fbbf24" : "#94a3b8";
+      r.style.fontWeight = active ? 700 : 400;
+      mark.style.opacity = active ? 1 : 0;
+      r.style.opacity = 1 - collapse;
+    });
+    hl.style.opacity = 1 - collapse;
+    chosen.style.opacity = collapse;
+    opts.style.height = `${99 - 66 * collapse}px`;
+  });
+
+  const going = el("div", "ln", body, `<span class="dot">⏺ </span>${TEXT.going}`);
+  going.style.marginTop = "10px";
+  const tool = el("div", "ln", body, `<span class="tool">⏺ </span>Read(<span class="muted">src/orders/OrdersList.tsx</span>)`);
+  fade(going, 20.7); fade(tool, 21.4);
+}
+
+// ---------- scene 2: a complete request goes straight to work ----------
+{
+  const s = scene(23.0, 31.0);
+  caption(s, 4, 23.2, 31.0);
+  const body = windowIn(s);
+  promptLine(body, TEXT.prompt2, { show: 23.5, start: 23.9, cps: 68, submit: 26.9 });
+  el("div", "gap", body);
+  const slot = el("div", "slot", body);
+  const pillLine = el("div", "ln", slot, pill("note", TEXT.noteLabel));
+  fade(pillLine, 27.8);
+  spinner(slot, 27.0, 27.75);
+  const n = el("div", "ln", body, TEXT.note2); n.style.marginTop = "8px";
+  fade(n, 28.1);
+  el("div", "gap", body);
+  const t1 = el("div", "ln", body, `<span class="tool">⏺ </span>Read(<span class="muted">src/orders/OrdersList.tsx</span>)`);
+  const t2 = el("div", "ln", body, `<span class="tool">⏺ </span>Update(<span class="muted">src/orders/orders.sql</span>)`);
+  fade(t1, 29.0); fade(t2, 29.6);
+}
+
+// ---------- scene 3: the progress report ----------
+{
+  const s = scene(31.0, 40.5);
+  caption(s, 5, 31.2, 40.5);
+  const body = windowIn(s);
+  promptLine(body, "/prompt-coach:report", { show: 31.4, start: 31.8, cps: 20, submit: 33.1 });
+  el("div", "gap", body);
+  const slot = el("div", "slot", body);
+  const head = el("div", "ln", slot, `<span class="dot">⏺ </span><b>${TEXT.head}</b>`);
+  fade(head, 34.0);
+  spinner(slot, 33.2, 33.95);
+  el("div", "gap", body);
+
+  const l1 = el("div", "ln label", body, TEXT.missing);
+  fade(l1, 34.4);
+  TEXT.points.forEach(([code, name, miss, of], i) => {
+    const r = el("div", "row", body, `<span class="code">${code}</span><span>${name}</span><div class="track"><div class="fill"></div></div><span class="num">${miss}/${of}</span>`);
+    const a = 34.6 + i * 0.25;
+    fade(r, a);
+    const fill = r.querySelector(".fill");
+    tracks.push(t => { fill.style.width = `${(miss / of) * 100 * ease(prog(t, a + 0.1, a + 0.9))}%`; });
+  });
+  el("div", "gap", body);
+
+  const l2 = el("div", "ln label", body, TEXT.rewritten);
+  fade(l2, 35.9);
+  TEXT.weeks.forEach(([label, pct], i) => {
+    const r = el("div", "row week", body, `<span>${label}</span><div class="track"><div class="fill"></div></div><span class="num">${TEXT.pct(pct)}</span>`);
+    const a = 36.1 + i * 0.3;
+    fade(r, a);
+    const fill = r.querySelector(".fill");
+    tracks.push(t => { fill.style.width = `${(pct / 50) * 100 * ease(prog(t, a + 0.1, a + 0.9))}%`; });
+  });
+  el("div", "gap", body);
+  const habit = el("div", "ln", body, `<b style="color:#fbbf24">${TEXT.habit[0]}</b>${TEXT.habit[1]}`);
+  fade(habit, 37.9);
+}
+
+// ---------- scene 4: install ----------
+{
+  const s = scene(40.5, 1e9);
+  const c = el("div", "center", s);
+  c.style.top = "215px";
+  const logo = el("div", "", c, LOGO(150, "outro"));
+  const title = el("div", "title grad", c, "prompt-coach"); title.style.cssText += "font-size:68px;margin-top:34px";
+  const tag = el("div", "tagline", c, TEXT.tagline); tag.style.cssText += "font-size:28px;margin-top:24px";
+  const label = el("div", "install-label", c, TEXT.install); label.style.marginTop = "64px";
+  const box = el("div", "cmd mono", c); box.style.marginTop = "18px";
+  const cmds = ["/plugin marketplace add ridvanc/prompt-coach", "/plugin install prompt-coach@prompt-coach"];
+  let at = 41.9;
+  cmds.forEach((cmd, i) => {
+    const line = el("div", "", box);
+    el("span", "pfx", line, "› ");
+    const e = el("span", "user", line), caret = el("span", "caret", line);
+    caret.style.height = "22px";
+    const end = typed(e, caret, cmd, at, 44, at - 0.25, i === 0 ? at + cmd.length / 44 + 0.1 : 1e9);
+    at = end + 0.35;
+  });
+  const chips = el("div", "chips", c); chips.style.marginTop = "46px";
+  TEXT.chips.forEach((txt, i) => fade(el("div", "chip", chips, txt), 44.0 + i * 0.16, 1e9, { d: 0.35, dy: 14 }));
+  const url = el("div", "url mono", c, "github.com/ridvanc/prompt-coach"); url.style.marginTop = "48px";
+  fade(logo, 40.6, 1e9, { d: 0.5, dy: 0 });
+  spinLogo("outro", 40.6);
+  fade(title, 40.9, 1e9, { d: 0.45, dy: 16 });
+  fade(tag, 41.2, 1e9, { d: 0.45, dy: 16 });
+  fade(label, 41.6, 1e9, { d: 0.35, dy: 10 });
+  fade(box, 41.6, 1e9, { d: 0.35, dy: 10 });
+  fade(url, 45.2, 1e9, { d: 0.45, dy: 10 });
+}
+
+window.DURATION = 47.5;
+window.render = t => { for (const f of tracks) f(t); };
+render(0);
+</script>
+</body>
+</html>

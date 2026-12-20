@@ -8,6 +8,10 @@ Yapay zekâyla çalışırken tekrar yapılan işin çoğu kötü koddan gelmez.
 
 ## Nasıl görünür
 
+<p align="center"><a href="assets/demo-tr.mp4"><img src="assets/demo-tr.gif" alt="Demo: belirsiz bir istek Coach notu, yeniden yazılmış istek ve üç seçenek alır; eksiksiz bir istek doğrudan işe geçer; ilerleme raporu haftadan haftaya azalan yeniden yazımları gösterir" width="360"></a></p>
+
+<p align="center"><a href="assets/demo-tr.mp4">▶ Dikey video, 47 saniye (MP4, 1080×1920)</a> · <a href="assets/demo-en.mp4">English</a></p>
+
 <p align="center"><img src="assets/demo-tr.svg" alt="Claude, Coach notu, yeniden yazılmış istek ve üç seçenekle cevap verir" width="720"></p>
 
 Her cevap bir **🧭 Coach notu** ile başlar: isteğini güçlendirecek tek şey. Önemli iki veya daha fazla nokta eksikse Claude koda dokunmadan durur, **✍️ Coach böyle yazardı:** başlığıyla daha güçlü bir sürüm gösterir (tahminler *(varsayım)* işaretli) ve seçtirir: **Coach versiyonuyla devam**, **Benim yazdığımla devam** ya da **Düzenleyip yazacağım**.
@@ -89,7 +93,7 @@ Log, koçun o an ne dediğini de tutar: notu, isteği yeniden yazmak için durup
 
 ## Nasıl çalışır
 
-Üç hook'a bağlı tek bir betik ([hooks/prompt-coach.js](hooks/prompt-coach.js)) ve bir rapor skill'i ([skills/report](skills/report)), bağımlılık yok. Testler: `node --test`.
+Üç hook'a bağlı tek bir betik ([hooks/prompt-coach.js](hooks/prompt-coach.js)) ve bir rapor skill'i ([skills/report](skills/report)), bağımlılık yok. Testler: `node --test`. Demo videosu [assets/video/demo.html](assets/video/demo.html) ile çizilir; `node assets/video/render.js tr` (ya da `en`) Playwright ve ffmpeg ile yeniden kaydeder.
 
 - `UserPromptSubmit` kontrol listesini Claude'un bağlamına ekler. Listenin tamamı (yaklaşık 4000 karakter, artı kuralların) oturum başına bir kez, koçun değerlendirdiği ilk istekle gider; sonraki isteklere yaklaşık 550 karakterlik kısa bir hatırlatma eklenir. Uzun bir oturumda bu on binlerce token tasarruf eder.
 - `SessionStart`, liste bağlamda kalmamış olabileceği için sıkıştırma (compact), `/clear` ya da devam ettirmeden (resume) sonra listenin tamamını yeniden gönderir.

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.5.0
+
+### Changed
+
+- Depth follows the request. Simple requests (rename, explain, typo, one style or condition) get a short note and no questions; medium ones only the omissions that change the implementation; high-risk ones (money, schema or data migrations, permissions, destructive or bulk changes, multi-screen flows, background jobs) a closer look at edge states and side effects. Claude makes the call from the guidance; no keyword scoring, no extra model call.
+- A checklist point counts as missing only when it applies, the request does not imply it, the project does not settle it, and a wrong guess would hurt correctness, security, usability, data integrity or scope.
+- Project conventions come first: `CLAUDE.md`, team rules, the files the request touches and similar features settle points, and a team rule wins where it differs from the generic points.
+- The coach stops when two or more points that matter are missing, or when its note names a missing fact in a high-risk request (before: two or more points, whatever the request).
+- Notes: one specific observation, no generic advice, no praise, no repeating an earlier note; a few words when nothing that matters is missing. Rewrites keep the user's intent and scope, never invent business rules and mark every guess.
+- The report keeps apart prompts judged, notes, rewrites, coach version taken, own version kept, edited and unanswered, and no longer calls the rewrite share the clearest sign of progress.
+- Injected context: about 5,500 to 7,000 characters once per session (was 3,900 to 5,400) and about 650 per later prompt (was about 550).
+
+### Added
+
+- `PROMPT_COACH_LOG=stats`: counts only, no prompt or note text. `PROMPT_COACH_LOG=prompts` is the new name of `1`, which keeps working.
+- `coach 👍` / `coach 👎` (`koç faydalı` / `koç faydasız`) rates the last note; stored with logging on, never judged as a request.
+- `report.js --delete` (or "delete the coach log") removes the log. The report also applies `PROMPT_COACH_LOG_DAYS`.
+- Masking for connection-string passwords and account keys, Basic auth, Stripe, GitLab, npm, Google OAuth and SendGrid keys, Slack and Discord webhook URLs, and quoted `"password": "…"` values.
+- `evals/coach-eval.js`: checks the behavior with real Claude runs (not part of `node --test`).
+
+### Fixed
+
+- Retention never ran when the first log line was broken and longer than 200 characters.
+- A negative `PROMPT_COACH_LOG_DAYS` is ignored instead of emptying the log.
+
 ## 1.4.0
 
 ### Fixed

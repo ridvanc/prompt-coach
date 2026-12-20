@@ -1,7 +1,7 @@
 {
   "name": "prompt-coach",
-  "version": "1.4.0",
-  "description": "A one-line coach note on every prompt: checks behavior, scope, edge states, side effects, scale and definition of done, and offers a rewritten request before Claude starts when key points are missing.",
+  "version": "1.5.0",
+  "description": "A one-line coach note on every prompt, as deep as the request needs: checks behavior, scope, edge states, side effects, scale and definition of done against your project's own conventions, and offers a rewritten request before Claude starts when points that matter are missing.",
   "author": {
     "name": "ridvanc",
     "url": "https://github.com/ridvanc"

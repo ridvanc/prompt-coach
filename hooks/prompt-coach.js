@@ -1,5 +1,5 @@
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto");
-const { skipReason, isDirect, toggle, maskSecrets, appendLog, LABELS } = require("./shared");
+const { skipReason, isDirect, toggle, feedback, maskSecrets, appendLog, logMode, LABELS } = require("./shared");
 
 // ---------- settings: environment, then the project's .claude/prompt-coach.md, then ~/.claude/prompt-coach.md ----------
 
@@ -116,6 +116,15 @@ function detectSide(cwd, forced) {
 
 // ---------- the checklist, sent once per session ----------
 
+// How to use the checklist. Claude classifies the request itself: no keyword scoring, no extra model call.
+const GUIDANCE = [
+  "How to judge (this comes before the checklist):",
+  "- Depth follows the request. Simple (rename, explain, a typo, one style or condition): no review, questions or rewrite unless a real ambiguity would change the result. Medium (a filter, a form, an API response, a new interaction): name only omissions that change the implementation. High-risk (money, schema or data migration, permissions, destructive or bulk changes, multi-screen flows, background jobs): check edge states and side effects; a missing critical fact (existing data, amounts, who may do it, what is lost) means stop and rewrite, even when you could guess it.",
+  "- A point is missing only if it applies, the request does not imply it, the project does not settle it, and a wrong guess would hurt correctness, security, usability, data integrity or scope: a rename needs no retry rule, a read-only screen no locking; a payment may need idempotency and failure handling.",
+  "- Project first: its conventions, API contracts, validation, error and state patterns and business rules (from CLAUDE.md, the rules below, the files the request touches, a similar feature) beat the generic points, and what they settle is not missing. Do not scan the repository just to coach.",
+  "Checklist (generic; only the points that apply):"
+];
+
 const COMMON = [
   "1. Behavior: who, in which state, sees what, can or cannot do what and why (not only the code change).",
   "2. Scope criterion: for 'look at the others too' or sweep requests, the rule that decides what is in and out, and how it stays enforced (a guard test with a justified exception list).",
@@ -144,8 +153,8 @@ const quote = list => list.map(o => `'${o}'`).join(", ");
 function labelRules(lang) {
   const l = lang && isTurkish(lang) ? LABELS.tr : LABELS.en;
   const rules = [
-    `Coach note: one line '🧭 **${l.note}:** ...' (the compass emoji and the bold label exactly like that) naming the single most useful improvement to the prompt and how a stronger request would phrase that part.`,
-    `Coach rewrite: '✍️ **${l.rewrite}**' and the rewritten prompt (at most 6 lines), filling gaps with your best guess from the code marked '${l.guess}', then AskUserQuestion with the options ${quote(l.options)}; proceed with the chosen version. If AskUserQuestion is not available (a non-interactive run), do not wait: proceed with the user's own version.`
+    `Coach note: one line '🧭 **${l.note}:** ...' (the compass emoji and the bold label exactly like that): the single most useful, specific improvement for this request and how to phrase it. No generic advice, no explaining checklist points, no praise, no repeating an earlier note unless it applies again; when nothing material is missing, say only that, in a few words (no optional tips).`,
+    `Coach rewrite: '✍️ **${l.rewrite}**' and the user's request made executable in at most 6 lines: keep their intent and scope (add nothing they did not ask for), take missing details from the code and the project, never invent business rules, and mark every guess '${l.guess}'. Then AskUserQuestion with the options ${quote(l.options)}; proceed with the chosen version. If AskUserQuestion is not available (a non-interactive run), do not wait: proceed with the user's own version.`
   ];
   if (!lang) rules.push(`For a prompt written in Turkish use the Turkish labels exactly: '🧭 **${LABELS.tr.note}:**', '✍️ **${LABELS.tr.rewrite}**', '${LABELS.tr.guess}' and the options ${quote(LABELS.tr.options)}.`);
   rules.push(lang ? `Write the note and any rewrite in ${lang}.` : "Write the note and any rewrite in the language the prompt is written in.");
@@ -157,13 +166,14 @@ function checklist(side, cfg, project, personal) {
     : side === "ui" ? uiPoints(cfg.commit)
     : ["This repository has both UI and backend code: use the UI points for screen work and the backend points for API, data and job work.", "For UI work:", ...uiPoints(cfg.commit), "For backend and API work:", ...backendPoints(cfg.commit)];
   return [
-    "Prompt coach (the user installed this to learn to write better requests). This checklist holds for the whole session; later prompts refer back to it.",
+    "Prompt coach (the user installed this to learn to write better requests). This guidance holds for the whole session; later prompts refer back to it.",
+    ...GUIDANCE,
     ...COMMON,
     ...points,
-    ...(project && project.text ? [`Project rules from ${project.file} (the team's own checks; judge prompts against them too, after the points above):`, project.text] : []),
-    ...(personal && personal.text ? [`Personal rules from ${personal.file} (the user's own checks; judge prompts against them too):`, personal.text] : []),
+    ...(project && project.text ? [`Project rules from ${project.file} (the team's own checks: they apply like the points above and win where they differ):`, project.text] : []),
+    ...(personal && personal.text ? [`Personal rules from ${personal.file} (the user's own checks, after the team's):`, personal.text] : []),
     ...labelRules(cfg.lang),
-    "Count a point as missing only when it matters for that request. For a reply to your own question, only note it when it changed scope or a decision. If a prompt approves an earlier coach suggestion or rewrite, that approved version is the request: do not judge the short approval and do not ask for more detail."
+    "For a reply to your own question, only note it when it changed scope or a decision. If a prompt approves an earlier coach suggestion or rewrite, that approved version is the request: do not judge the short approval and do not ask for more detail."
   ].join("\n");
 }
 
@@ -177,18 +187,19 @@ function pointList(side) {
 
 function perPrompt(prompt, cfg, side, hasRules, fresh) {
   const intro = fresh
-    ? "Prompt coach: judge this prompt against the checklist above."
-    : `Prompt coach: judge this prompt against the coach checklist given earlier in this session (${pointList(side)}${hasRules ? ", then the project and personal rules" : ""}).`;
+    ? "Prompt coach: judge this prompt with the guidance above."
+    : `Prompt coach: judge this prompt with the coach guidance from earlier in this session (depth by request; only material points the request and project leave open; ${pointList(side)}${hasRules ? ", then the project and personal rules" : ""}).`;
+  const risky = "a high-risk request (money, migration, permissions, deletes)";
   const note = cfg.mode === "quiet"
-    ? "Write the 🧭 coach note only when two or more points that matter for this request are missing; otherwise say nothing about the prompt and just do the work."
-    : "Always start your reply with the 🧭 coach note. If the prompt is already good, say what made it good in a few words.";
+    ? `Write the 🧭 coach note only when two or more material points are missing, or ${risky} leaves a critical fact open; otherwise say nothing about the prompt and just do the work.`
+    : "Always start your reply with the 🧭 coach note.";
   const gate = isDirect(prompt)
     ? "The prompt starts with 'direct' or 'direkt': do the work without asking (no rewrite, no question)."
     : cfg.mode === "strict"
-      ? "Unless the prompt already covers every point that matters for this request, do not start the work: after the note, give the coach rewrite and ask."
+      ? "Unless the prompt already covers every material point (simple requests usually do), change nothing yet: after the note, give the coach rewrite and ask."
       : cfg.mode === "quiet"
-        ? "When you write the note, do not start the work: after it, give the coach rewrite and ask."
-        : "If two or more points that matter for this request are missing, do not start the work: after the note, give the coach rewrite and ask. Otherwise proceed after the note.";
+        ? "When you write the note, change nothing yet: after it, give the coach rewrite and ask."
+        : `If two or more material points are missing, or the note names a missing fact in ${risky}, change nothing yet: give the coach rewrite right after the note and ask, before any file change. Otherwise proceed after the note.`;
   return [intro, note, gate].join(" ");
 }
 
@@ -247,10 +258,19 @@ function userPrompt(input) {
       ? "The user typed 'coach off': prompt-coach is now off for this session ('coach on' turns it back on). Confirm that in one short line in the prompt's language and do nothing else."
       : "The user typed 'coach on': prompt-coach is on again for this session. Confirm that in one short line in the prompt's language and do nothing else.";
   }
+  const log = logMode();
+  const rating = feedback(prompt);
+  if (rating) {
+    if (log) try { appendLog({ cwd, session: input.session_id, feedback: rating }); } catch {}
+    const what = `The user rated your last coach note as ${rating === "up" ? "useful" : "not useful"}`;
+    return log
+      ? `${what}; it is saved for the coach report. Confirm that in one short line in the prompt's language and do nothing else.`
+      : `${what}, but it was not saved because coach logging is off (PROMPT_COACH_LOG). Say that in one short line in the prompt's language and do nothing else.`;
+  }
   if (state.off || skipReason(prompt)) return "";
 
-  if (process.env.PROMPT_COACH_LOG === "1") {
-    try { appendLog({ cwd, session: input.session_id, prompt: maskSecrets(prompt) }); } catch {}
+  if (log) {
+    try { appendLog(log === "prompts" ? { cwd, session: input.session_id, prompt: maskSecrets(prompt) } : { cwd, session: input.session_id, chars: prompt.length }); } catch {}
   }
 
   const side = detectSide(cwd, cfg.side);

@@ -37,6 +37,13 @@ function toggle(prompt) {
   return m ? (/^(off|kapat|kapa)$/i.test(m[2]) ? "off" : "on") : "";
 }
 
+// "coach 👍" / "koç faydasız": a rating of the coach's last note, kept for the report. Never judged as a request.
+const FEEDBACK = /^(coach|ko[çc])\s+(👍|👎|\+1|-1|useful|not useful|helpful|unhelpful|faydal[ıi]|faydas[ıi]z|yararl[ıi]|yarars[ıi]z)[\s.!]*$/iu;
+function feedback(prompt) {
+  const m = FEEDBACK.exec(prompt);
+  return m ? (/^(👎|-1|not useful|unhelpful|faydas[ıi]z|yarars[ıi]z)$/iu.test(m[2]) ? "down" : "up") : "";
+}
+
 function isShortReply(prompt) {
   return prompt.length <= SHORT_REPLY_MAX && SHORT_REPLY.test(prompt);
 }
@@ -65,9 +72,19 @@ const SECRET_PATTERNS = [
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\bAIza[0-9A-Za-z_-]{35}/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g,
+  /\bBasic\s+[A-Za-z0-9+/]{16,}={0,2}/g,
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g,
+  /\bwhsec_[A-Za-z0-9]{16,}/g,
+  /\bglpat-[A-Za-z0-9_-]{20,}/g,
+  /\bnpm_[A-Za-z0-9]{36}\b/g,
+  /\bya29\.[A-Za-z0-9_-]{20,}/g,
+  /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,
+  /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+/g,
+  /https:\/\/discord(?:app)?\.com\/api\/webhooks\/[A-Za-z0-9/_-]+/g
 ];
-const SECRET_ASSIGNMENT = /((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|şifre|parola)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)/giu;
+// key=value and key: value, also inside connection strings (Password=...;) and .env lines (DB_PASS=...).
+const SECRET_ASSIGNMENT = /((?:password|passwd|pass|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|account[_-]?key|shared[_-]?access[_-]?key|private[_-]?key|client[_-]?secret|credentials?|şifre|parola)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s;,&]+)/giu;
 const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi;
 
 function maskSecrets(text) {
@@ -79,12 +96,19 @@ function maskSecrets(text) {
 const logDir = () => path.join(os.homedir(), ".claude", "prompt-coach");
 const logFile = () => path.join(logDir(), "prompts.jsonl");
 
+// PROMPT_COACH_LOG: "prompts" (or "1", as before 1.5) keeps the text of judged prompts and the coach's notes;
+// "stats" keeps only counts and lengths; anything else logs nothing.
+function logMode() {
+  const v = String(process.env.PROMPT_COACH_LOG || "").trim().toLowerCase();
+  return v === "1" || v === "prompts" ? "prompts" : v === "stats" ? "stats" : "";
+}
+const logDays = () => Math.max(0, parseInt(process.env.PROMPT_COACH_LOG_DAYS || "", 10) || 0);
+
 function appendLog(entry) {
   const dir = logDir();
   fs.mkdirSync(dir, { recursive: true });
   fs.appendFileSync(logFile(), JSON.stringify({ t: new Date().toISOString(), ...entry }) + "\n");
-  const days = parseInt(process.env.PROMPT_COACH_LOG_DAYS || "", 10);
-  if (days > 0) pruneLog(days);
+  if (logDays() > 0) pruneLog(logDays());
 }
 
 // Drops entries older than `days`. Reads only the first line unless something is due, so it is cheap on every write.
@@ -99,14 +123,20 @@ function pruneLog(days) {
       head = buf.toString("utf8", 0, fs.readSync(fd, buf, 0, 200, 0));
     } finally { fs.closeSync(fd); }
   } catch { return; }
+  // Due when the oldest line is past the cutoff, or when it cannot be read (a cut-off line would block retention forever).
   const first = Date.parse((/"t":"([^"]+)"/.exec(head) || [])[1]);
-  if (!(first < cutoff)) return;
+  if (first >= cutoff) return;
   const kept = fs.readFileSync(file, "utf8").split("\n").filter(line => {
     try { return Date.parse(JSON.parse(line).t) >= cutoff; } catch { return false; }
   });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, kept.length ? kept.join("\n") + "\n" : "");
   fs.renameSync(tmp, file);
+}
+
+function deleteLog() {
+  const file = logFile();
+  try { fs.unlinkSync(file); return true; } catch { return false; }
 }
 
 // The labels Claude writes and offers; also used to read back which option the user picked.
@@ -116,4 +146,4 @@ const LABELS = {
 };
 const CHOICES = ["coach", "mine", "edit"];
 
-module.exports = { skipReason, isDirect, toggle, maskSecrets, appendLog, pruneLog, logFile, LABELS, CHOICES, MIN_LENGTH };
+module.exports = { skipReason, isDirect, toggle, feedback, maskSecrets, appendLog, pruneLog, deleteLog, logFile, logMode, logDays, LABELS, CHOICES, MIN_LENGTH };

@@ -1,8 +1,8 @@
-// Stop hook, only with PROMPT_COACH_LOG=1: records what the coach said for the prompt that just finished
+// Stop hook, only with PROMPT_COACH_LOG set: records what the coach said for the prompt that just finished
 // (the 🧭 note, whether it stopped to rewrite, and which option the user picked), so the report can show
 // real progress instead of guessing it.
 const fs = require("fs");
-const { appendLog, maskSecrets, LABELS, CHOICES } = require("./shared");
+const { appendLog, maskSecrets, logMode, LABELS, CHOICES } = require("./shared");
 
 const TAIL_BYTES = 1024 * 1024;
 
@@ -74,7 +74,8 @@ function summarize(entries) {
 }
 
 function stop(input) {
-  if (process.env.PROMPT_COACH_LOG !== "1" || input.stop_hook_active || !input.transcript_path) return;
+  const log = logMode();
+  if (!log || input.stop_hook_active || !input.transcript_path) return;
   let entries;
   try {
     entries = readTail(input.transcript_path).split("\n").filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
@@ -84,7 +85,9 @@ function stop(input) {
   const { note, rewrite, choice } = summarize(lastTurn.length || !input.prompt_id ? lastTurn : turn(entries, ""));
   if (!note && !rewrite) return;
   try {
-    appendLog({ cwd: String(input.cwd || ""), session: input.session_id, note: maskSecrets(note).slice(0, 300), rewrite, ...(choice ? { choice } : {}) });
+    // "stats" keeps that there was a note, never its text (a note can quote the prompt).
+    const said = log === "prompts" ? { note: maskSecrets(note).slice(0, 300) } : { noted: Boolean(note) };
+    appendLog({ cwd: String(input.cwd || ""), session: input.session_id, ...said, rewrite, ...(choice ? { choice } : {}) });
   } catch {}
 }
 

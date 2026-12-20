@@ -14,7 +14,7 @@ Yapay zekâyla çalışırken tekrar yapılan işin çoğu kötü koddan gelmez.
 
 <p align="center"><img src="assets/demo-tr.svg" alt="Claude, Coach notu, yeniden yazılmış istek ve üç seçenekle cevap verir" width="720"></p>
 
-Her cevap bir **🧭 Coach notu** ile başlar: isteğini güçlendirecek tek şey. Önemli iki veya daha fazla nokta eksikse Claude koda dokunmadan durur, **✍️ Coach böyle yazardı:** başlığıyla daha güçlü bir sürüm gösterir (tahminler *(varsayım)* işaretli) ve seçtirir: **Coach versiyonuyla devam**, **Benim yazdığımla devam** ya da **Düzenleyip yazacağım**.
+Her cevap bir **🧭 Coach notu** ile başlar: isteğini güçlendirecek tek şey; önemli bir eksik yoksa birkaç kelime. Önemli iki veya daha fazla nokta eksikse ya da yüksek riskli bir istek (para, veri taşıma, yetki, silme) yanlış tahmin edilmesi pahalı bir şeyi açık bırakıyorsa Claude koda dokunmadan durur, **✍️ Coach böyle yazardı:** başlığıyla isteğini uygulanabilir hâle getirir (aynı amaç ve kapsam, uydurulmuş iş kuralı yok, tahminler *(varsayım)* işaretli) ve seçtirir: **Coach versiyonuyla devam**, **Benim yazdığımla devam** ya da **Düzenleyip yazacağım**.
 
 Her not sana istek yazmayla ilgili bir şey öğretir. Birkaç gün sonra o satırları kendin yazmaya başlarsın.
 
@@ -33,6 +33,12 @@ Her not sana istek yazmayla ilgili bir şey öğretir. Birkaç gün sonra o sat�
 | 5 | Bitti tanımı | Tasarımın her maddesi işaretli, testler, ekran görüntüsüyle kontrol ya da gerçek endpoint çağrısı, üretilen dosyalar commit'li |
 | 6 | Soru ve hatalar | Ekran veya endpoint, kayıt, ne oldu, ne bekleniyordu |
 
+### Nasıl değerlendirir
+
+- **Derinlik isteğe göre değişir.** Yeniden adlandırma, açıklama, yazım hatası ya da stil değişikliği kısa bir not alır, soru almaz. Filtre, form ya da API değişikliği yalnız uygulamayı değiştirecek eksikleri alır. Ödeme, şema ve veri taşıma, yetki, geri alınamayan ya da toplu değişiklikler, çok ekranlı akışlar ve arka plan işleri uç durumlar ve yan etkiler açısından daha yakından incelenir. Bu kararı Claude yönergeye bakarak kendisi verir; anahtar kelime puanlaması ve ek model çağrısı yoktur.
+- **İsteğe uymayan madde eksik sayılmaz.** Bir madde yalnız isteğe uyuyorsa, istek onu zaten ima etmiyorsa, proje onu zaten belirlememişse ve yanlış tahmin doğruluğa, güvenliğe, kullanılabilirliğe, veri bütünlüğüne ya da kapsama zarar verecekse eksik sayılır. Yeniden adlandırma tekrar deneme kuralı istemez; salt okunur ekran kilit istemez; ödeme ise idempotency ve hata durumu isteyebilir.
+- **Önce proje gelir.** Claude, zaten bildiğini ya da kolayca görebileceğini (`CLAUDE.md`, aşağıdaki kuralların, isteğin dokunduğu dosyalar, benzer bir özellik) konvansiyonlar, API sözleşmeleri, doğrulama, hata yönetimi ve iş kuralları için kullanır. Projenin belirlediği şey tekrar sorulmaz ve projenin konvansiyonu genel maddelerin önüne geçer. Hook kodunu asla göndermez ve repoyu taramaz; Claude yalnız zaten okuyacağı dosyaları okur.
+
 UI veya backend kuralları çalışma klasörüne göre seçilir: `.sln`, `.csproj`, `go.mod`, `pom.xml`, `pyproject.toml`, `Cargo.toml` ya da Express, Fastify, Nest, Koa veya Hono içeren bir `package.json` backend demektir; React, Vue, Svelte, Angular veya Next içeren bir `package.json` UI demektir, ikisinin de izi olmayan bir `package.json` da UI sayılır. `web/`, `client/`, `api/`, `server/` gibi klasörlere ve `apps/`, `packages/`, `services/` altındakilere de bakılır. İki taraf da bulunursa iki kural seti birden kullanılır ve Claude isteğe uyanı uygular.
 
 ## Ayak altında dolaşmaz
@@ -42,6 +48,7 @@ UI veya backend kuralları çalışma klasörüne göre seçilir: `.sln`, `.cspr
 - Coach önerisini onaylayan cevap ("coach versiyonuyla devam") tekrar değerlendirilmez.
 - İsteğe `direkt` (ya da `direct`) ile başlarsan not gelir, Claude soru sormadan işe geçer. "Direkt ödeme seçeneği ekle…" ve "Direct users to the login page…" normal istek olarak okunur.
 - `koç kapat` (ya da `coach off`) yazarsan koç o oturum için susar, `koç aç` (ya da `coach on`) ile geri gelir.
+- Son notu puanlamak için `koç faydalı` ya da `koç faydasız` (ayrıca `coach 👍` / `coach 👎`, `coach useful` / `coach not useful`) yaz. Log açıksa rapor için kaydedilir; istek olarak değerlendirilmez.
 - Soruyu cevaplayacak kimse yoksa (`claude -p`, CI) Claude notu verir ve beklemek yerine senin yazdığınla devam eder. Notun kendisi bile ayak altındaysa `PROMPT_COACH_MODE=off` kullan.
 
 ## Kurulum
@@ -63,13 +70,13 @@ Ortam değişkenleri, hepsi isteğe bağlı. `MODE`, `SIDE`, `LANG` ve `COMMIT` 
 | `PROMPT_COACH_SIDE` | otomatik | `ui`, `backend` ya da `both` (ikisi birden) kurallarını zorlar |
 | `PROMPT_COACH_LANG` | isteğin dili | Notun ve yeniden yazımın dili, ör. `Turkish` |
 | `PROMPT_COACH_COMMIT` | kullanıcıya görünen davranışı anlatan tek satır commit | Ekibinin commit stili, "bitti tanımı"nda kullanılır, ör. `Conventional Commits` |
-| `PROMPT_COACH_MODE` | `normal` | `quiet`: not yalnız iki veya daha fazla madde eksikse gelir. `strict`: istek her şeyi kapsamıyorsa yeniden yazım ve soru gelir. `off`: koç hiçbir şey yapmaz |
-| `PROMPT_COACH_LOG` | kapalı | `1` olursa koçun değerlendirdiği istekler (anahtar ve şifreler maskelenerek) ve koçun notları `~/.claude/prompt-coach/prompts.jsonl` dosyasına yazılır, `/prompt-coach:report` bunu okur |
-| `PROMPT_COACH_LOG_DAYS` | boş (hepsi saklanır) | Log açıkken bu kadar günden eski satırları siler, ör. `90` |
+| `PROMPT_COACH_MODE` | `normal` | `quiet`: not yalnız koçun duracağı durumda gelir. `strict`: istek önemli her maddeyi kapsamıyorsa yeniden yazım ve soru gelir. `off`: koç hiçbir şey yapmaz |
+| `PROMPT_COACH_LOG` | kapalı | `stats`: yalnız sayılar (istek uzunluğu, koçun not yazıp yazmadığı, yeniden yazıp yazmadığı, hangi seçeneği seçtiğin, puanların), hiçbir metin yok. `prompts` (ya da eskisi gibi `1`): istek ve not metni de, anahtar ve şifreler maskelenerek. `~/.claude/prompt-coach/prompts.jsonl` dosyasına yazılır, `/prompt-coach:report` bunu okur |
+| `PROMPT_COACH_LOG_DAYS` | boş (hepsi saklanır) | Bu kadar günden eski log satırlarını her yazmada ve her raporda siler, ör. `90` |
 
 ## Ekibinin kuralları
 
-Repoya `.claude/prompt-coach.md` koyarsan koç her isteği yerleşik maddelerden sonra bu kurallara göre de değerlendirir. Dosyayı commit'lersen ekipteki herkes aynı kontrolleri alır. Çalışma klasöründen git köküne kadar en yakın dosya geçerlidir; ilk 4000 karakteri satır sonundan kesilerek kullanılır.
+Repoya `.claude/prompt-coach.md` koyarsan koç her isteği bu kurallara göre de değerlendirir; yerleşik maddelerle çeliştiği yerde senin kuralın geçerlidir. Dosyayı commit'lersen ekipteki herkes aynı kontrolleri alır. Çalışma klasöründen git köküne kadar en yakın dosya geçerlidir; ilk 4000 karakteri satır sonundan kesilerek kullanılır.
 
 ```markdown
 ---
@@ -87,19 +94,28 @@ Her projede geçerli kendi kuralların için aynı biçimde `~/.claude/prompt-co
 
 ## Gelişimin
 
-`PROMPT_COACH_LOG=1` açıkken `/prompt-coach:report` çalıştır. Claude son 30 günün isteklerini okur; en sık atladığın üç maddeyi gerçek bir parça ve onun daha güçlü hâliyle, haftalık eğilimi ve gelecek hafta çalışacağın tek alışkanlığı gösterir. Başka dönem ya da proje de isteyebilirsin: "son 7 günün koç raporu, sadece api".
+`PROMPT_COACH_LOG=prompts` açıkken `/prompt-coach:report` çalıştır. Claude son 30 günün isteklerini okur; en sık atladığın üç maddeyi gerçek bir parça ve onun daha güçlü hâliyle, haftalık eğilimi ve gelecek hafta çalışacağın tek alışkanlığı gösterir. Başka dönem ya da proje de isteyebilirsin: "son 7 günün koç raporu, sadece api".
 
-Log, koçun o an ne dediğini de tutar: notu, isteği yeniden yazmak için durup durmadığı ve koç versiyonunu mu seçtiğin yoksa kendi yazdığınla mı devam ettiğin. Koçun yeniden yazmak zorunda kaldığı isteklerin haftadan haftaya payı, gelişiminin en net göstergesidir.
+Rapor olanları birbirinden ayırır: değerlendirilen istekler, yazılan notlar, koçun durup yeniden yazdığı istekler, sonra koç versiyonunu mu aldığın, kendi yazdığınla mı devam ettiğin, düzenlediğin mi yoksa cevap vermediğin mi, bir de 👍/👎 puanların. Koç versiyonunu seçmen onunla hemfikir olduğunu gösterir; sonucun daha iyi olduğunu kanıtlamaz ve rapor zaman kazancı iddia etmez. `PROMPT_COACH_LOG=stats` ile bu sayıları ve haftalık istek uzunluğunu alırsın; metin tutulmadığı için eksik maddeler tablosu olmaz.
+
+## Gizlilik
+
+- Log varsayılan olarak kapalıdır. O zaman diske yazılan tek şey geçici klasörde oturum başına küçük bir işarettir: oturumun listenin hangi sürümünü gördüğü ve koçu kapatıp kapatmadığın.
+- `stats` hiçbir istek ya da not metni tutmaz. `prompts` metni API anahtarları, token'lar, şifreler, bağlantı dizeleri ve webhook adresleri maskelenmiş olarak tutar; maskeleme kalıplara dayanır, alışılmadık biçimdeki sırlar için ona güvenme.
+- Eklenti hiçbir ağ çağrısı yapmaz: log senin bilgisayarında kalır. İsteklerin Claude'a her zamanki gibi gider; eklenti o bağlama yalnız kendi yönergesini ekler, kodunu ya da logu asla eklemez.
+- Logu silmek için "koç logunu sil" de (rapor skill'i `report.js --delete` çalıştırır) ya da `~/.claude/prompt-coach/prompts.jsonl` dosyasını sil.
+
+**1.4'ten geçiş:** değiştirmen gereken bir şey yok. `PROMPT_COACH_LOG=1` istek metnini kaydetmeye devam eder ve eski log satırları okunmaya devam eder. Metin tutulmasın istiyorsan `stats` kullan.
 
 ## Nasıl çalışır
 
 Üç hook'a bağlı tek bir betik ([hooks/prompt-coach.js](hooks/prompt-coach.js)) ve bir rapor skill'i ([skills/report](skills/report)), bağımlılık yok. Testler: `node --test`. Demo videosu [assets/video/demo.html](assets/video/demo.html) ile çizilir; `node assets/video/render.js tr` (ya da `en`) Playwright ve ffmpeg ile yeniden kaydeder.
 
-- `UserPromptSubmit` kontrol listesini Claude'un bağlamına ekler. Listenin tamamı (yaklaşık 4000 karakter, artı kuralların) oturum başına bir kez, koçun değerlendirdiği ilk istekle gider; sonraki isteklere yaklaşık 550 karakterlik kısa bir hatırlatma eklenir. Uzun bir oturumda bu on binlerce token tasarruf eder.
+- `UserPromptSubmit` yönergeyi ve kontrol listesini Claude'un bağlamına ekler. Metnin tamamı (tarafa göre yaklaşık 5500 ila 7000 karakter, artı kuralların) oturum başına bir kez, koçun değerlendirdiği ilk istekle gider; sonraki isteklere yaklaşık 650 karakterlik kısa bir hatırlatma eklenir. Başka bir model çağrısı yapılmaz.
 - `SessionStart`, liste bağlamda kalmamış olabileceği için sıkıştırma (compact), `/clear` ya da devam ettirmeden (resume) sonra listenin tamamını yeniden gönderir.
-- `Stop`, yalnız `PROMPT_COACH_LOG=1` açıkken, koçun notunu rapor için kaydeder.
+- `Stop`, yalnız `PROMPT_COACH_LOG` açıkken, koçun ne yaptığını rapor için kaydeder.
 
-Bilgisayarından hiçbir şey çıkmaz. `PROMPT_COACH_LOG` kapalıyken diske yazılan tek şey geçici klasörde oturum başına küçük bir işarettir: oturumun listenin hangi sürümünü gördüğü ve koçu kapatıp kapatmadığın.
+[evals/coach-eval.js](evals/coach-eval.js), davranışı kendi konvansiyonları olan küçük bir projede gerçek Claude çalıştırmalarıyla kontrol eder (basit isteklere yeniden yazım yok, uymayan maddeler gündeme gelmez, yüksek riskli istekler durdurulup yeniden yazılır). `claude` CLI'ı gerektirir ve token harcar, bu yüzden `node --test` kapsamında değildir.
 
 ## Lisans
 

@@ -8,6 +8,10 @@ Most rework with AI does not come from bad code. It comes from a request that ne
 
 ## What it looks like
 
+<p align="center"><a href="assets/demo-en.mp4"><img src="assets/demo-en.gif" alt="Demo: a vague request gets a coach note, a rewritten request and three choices; a complete request goes straight to work; the progress report shows fewer rewrites week by week" width="360"></a></p>
+
+<p align="center"><a href="assets/demo-en.mp4">▶ Vertical video, 47 seconds (MP4, 1080×1920)</a> · <a href="assets/demo-tr.mp4">Türkçe</a></p>
+
 <p align="center"><img src="assets/demo-en.svg" alt="Claude replies with a Coach note, a rewritten request and three choices" width="720"></p>
 
 Every reply starts with a **🧭 Coach note**: the one thing that would make your request stronger. When two or more points that matter are missing, Claude stops before touching code, shows **✍️ The coach would write:** with a stronger version (guesses marked *(assumption)*), and lets you pick: **Continue with the coach version**, **Continue with mine**, or **I'll edit and resend**.
@@ -89,7 +93,7 @@ The log also keeps what the coach said at the time: its note, whether it stopped
 
 ## How it works
 
-One script ([hooks/prompt-coach.js](hooks/prompt-coach.js)) on three hooks, and one report skill ([skills/report](skills/report)), no dependencies. Tests: `node --test`.
+One script ([hooks/prompt-coach.js](hooks/prompt-coach.js)) on three hooks, and one report skill ([skills/report](skills/report)), no dependencies. Tests: `node --test`. The demo video is drawn by [assets/video/demo.html](assets/video/demo.html); `node assets/video/render.js en` (or `tr`) records it again, with Playwright and ffmpeg.
 
 - `UserPromptSubmit` adds the checklist to Claude's context. The full list (about 4,000 characters, plus your rules) goes in once per session, with the first prompt the coach judges; later prompts get a short reminder of about 550 characters. In a long session this saves tens of thousands of tokens.
 - `SessionStart` sends the full list again after compaction, `/clear` or a resume, when it may no longer be in context.

@@ -14,7 +14,7 @@ Yapay zekâyla çalışırken tekrar yapılan işin çoğu kötü koddan gelmez.
 
 <p align="center"><img src="assets/demo-tr.svg" alt="Claude, Coach notu, yeniden yazılmış istek ve üç seçenekle cevap verir" width="720"></p>
 
-Her cevap bir **🧭 Coach notu** ile başlar: isteğini güçlendirecek tek şey; önemli bir eksik yoksa birkaç kelime. Önemli iki veya daha fazla nokta eksikse ya da yüksek riskli bir istek (para, veri taşıma, yetki, silme) yanlış tahmin edilmesi pahalı bir şeyi açık bırakıyorsa Claude koda dokunmadan durur, **✍️ Coach böyle yazardı:** başlığıyla isteğini uygulanabilir hâle getirir (aynı amaç ve kapsam, uydurulmuş iş kuralı yok, tahminler *(varsayım)* işaretli) ve seçtirir: **Coach versiyonuyla devam**, **Benim yazdığımla devam** ya da **Düzenleyip yazacağım**.
+Her cevap bir **🧭 Coach notu** ile başlar: isteğini güçlendirecek tek şey; önemli bir eksik yoksa isteği neyin netleştirdiğini birkaç kelimeyle söyler. Önemli iki veya daha fazla nokta açıksa ya da yüksek riskli bir istek (para, saklanan veri, yetki, silme, toplu değişiklik) kritik bir bilgiyi açık bırakıyorsa Claude koda dokunmadan durur (tahmin cevap yerine geçmez), **✍️ Coach böyle yazardı:** başlığıyla isteğini uygulanabilir hâle getirir (aynı amaç ve kapsam, uydurulmuş iş kuralı yok, tahminler *(varsayım)* işaretli) ve seçtirir: **Coach versiyonuyla devam**, **Benim yazdığımla devam** ya da **Düzenleyip yazacağım**.
 
 Her not sana istek yazmayla ilgili bir şey öğretir. Birkaç gün sonra o satırları kendin yazmaya başlarsın.
 
@@ -35,7 +35,7 @@ Her not sana istek yazmayla ilgili bir şey öğretir. Birkaç gün sonra o sat�
 
 ### Nasıl değerlendirir
 
-- **Derinlik isteğe göre değişir.** Yeniden adlandırma, açıklama, yazım hatası ya da stil değişikliği kısa bir not alır, soru almaz. Filtre, form ya da API değişikliği yalnız uygulamayı değiştirecek eksikleri alır. Ödeme, şema ve veri taşıma, yetki, geri alınamayan ya da toplu değişiklikler, çok ekranlı akışlar ve arka plan işleri uç durumlar ve yan etkiler açısından daha yakından incelenir. Bu kararı Claude yönergeye bakarak kendisi verir; anahtar kelime puanlaması ve ek model çağrısı yoktur.
+- **Derinlik isteğe göre değişir.** Yeniden adlandırma, açıklama, yazım hatası ya da stil değişikliği kısa bir not alır, soru almaz. Filtre, form ya da API değişikliği yalnız uygulamayı değiştirecek eksikleri alır. Ödeme, şema ve veri taşıma, yetki, geri alınamayan ya da toplu değişiklikler, çok ekranlı akışlar ve arka plan işleri uç durumlar ve yan etkiler açısından daha yakından incelenir; kritik bir bilgi (kural, tutar, mevcut veri, kimin yapabileceği, ne kaybolacağı) açıksa Claude'un tahmini büyük ihtimalle doğru olsa bile durur. Bu kararı Claude yönergeye bakarak kendisi verir; anahtar kelime puanlaması ve ek model çağrısı yoktur.
 - **İsteğe uymayan madde eksik sayılmaz.** Bir madde yalnız isteğe uyuyorsa, istek onu zaten ima etmiyorsa, proje onu zaten belirlememişse ve yanlış tahmin doğruluğa, güvenliğe, kullanılabilirliğe, veri bütünlüğüne ya da kapsama zarar verecekse eksik sayılır. Yeniden adlandırma tekrar deneme kuralı istemez; salt okunur ekran kilit istemez; ödeme ise idempotency ve hata durumu isteyebilir.
 - **Önce proje gelir.** Claude, zaten bildiğini ya da kolayca görebileceğini (`CLAUDE.md`, aşağıdaki kuralların, isteğin dokunduğu dosyalar, benzer bir özellik) konvansiyonlar, API sözleşmeleri, doğrulama, hata yönetimi ve iş kuralları için kullanır. Projenin belirlediği şey tekrar sorulmaz ve projenin konvansiyonu genel maddelerin önüne geçer. Hook kodunu asla göndermez ve repoyu taramaz; Claude yalnız zaten okuyacağı dosyaları okur.
 
@@ -111,7 +111,7 @@ Rapor olanları birbirinden ayırır: değerlendirilen istekler, yazılan notlar
 
 Üç hook'a bağlı tek bir betik ([hooks/prompt-coach.js](hooks/prompt-coach.js)) ve bir rapor skill'i ([skills/report](skills/report)), bağımlılık yok. Testler: `node --test`. Demo videosu [assets/video/demo.html](assets/video/demo.html) ile çizilir; `node assets/video/render.js tr` (ya da `en`) Playwright ve ffmpeg ile yeniden kaydeder.
 
-- `UserPromptSubmit` yönergeyi ve kontrol listesini Claude'un bağlamına ekler. Metnin tamamı (tarafa göre yaklaşık 5500 ila 7000 karakter, artı kuralların) oturum başına bir kez, koçun değerlendirdiği ilk istekle gider; sonraki isteklere yaklaşık 650 karakterlik kısa bir hatırlatma eklenir. Başka bir model çağrısı yapılmaz.
+- `UserPromptSubmit` yönergeyi ve kontrol listesini Claude'un bağlamına ekler. Metnin tamamı (tarafa göre yaklaşık 5800 ila 7300 karakter, artı kuralların) oturum başına bir kez, koçun değerlendirdiği ilk istekle gider; sonraki isteklere yaklaşık 800 karakterlik kısa bir hatırlatma eklenir. Başka bir model çağrısı yapılmaz.
 - `SessionStart`, liste bağlamda kalmamış olabileceği için sıkıştırma (compact), `/clear` ya da devam ettirmeden (resume) sonra listenin tamamını yeniden gönderir.
 - `Stop`, yalnız `PROMPT_COACH_LOG` açıkken, koçun ne yaptığını rapor için kaydeder.
 

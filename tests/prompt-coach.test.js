@@ -129,7 +129,7 @@ test("the checklist is sent once per session, a short reminder after that", () =
   assert.doesNotMatch(second, /CSV export/);
   assert.match(second, /guidance from earlier in this session \(depth by request; only material points .*1 behavior.*then the project and personal rules\)/);
   assert.match(second, /Always start your reply/);
-  assert.ok(second.length < 800, `reminder is ${second.length} chars`);
+  assert.ok(second.length < 900, `reminder is ${second.length} chars`);
   // A changed rules file or a new side sends the full checklist again.
   fs.writeFileSync(path.join(dir, ".claude", "prompt-coach.md"), "7. Every list has an Excel export.");
   assert.match(run(LONG, dir, env, "same"), /Every list has an Excel export/);
@@ -210,11 +210,11 @@ test("long project rules are cut at a line end", () => {
 
 test("modes change when the note and the rewrite appear", () => {
   const dir = tempDir();
-  const gate = /If two or more material points are missing, or the note names a missing fact in a high-risk request \(money, migration, permissions, deletes\), change nothing yet: give the coach rewrite right after the note and ask, before any file change/;
+  const gate = /Decide as you write the note, not after reading code: stop when two or more material points, or one critical fact of a high-risk request \(money, stored data, permissions, deletes, bulk changes\), are open, or when the note asks the user for one\. To stop, the coach rewrite follows the note and you ask, before any file change; a guess \('I'll assume…'\) never settles such a fact\. Otherwise proceed after the note, naming any guess\./;
   assert.match(run(LONG, dir), /Always start your reply/);
   assert.match(run(LONG, dir), gate);
   const quiet = run(LONG, dir, { PROMPT_COACH_MODE: "quiet" });
-  assert.match(quiet, /note only when two or more material points are missing, or a high-risk request \(money, migration, permissions, deletes\) leaves a critical fact open; otherwise say nothing/);
+  assert.match(quiet, /note only when two or more material points, or one critical fact of a high-risk request \(money, stored data, permissions, deletes, bulk changes\), are open; otherwise say nothing/);
   assert.doesNotMatch(quiet, /Always start your reply/);
   assert.match(run(LONG, dir, { PROMPT_COACH_MODE: "strict" }), /Unless the prompt already covers every material point \(simple requests usually do\)/);
   assert.match(run(LONG, dir, { PROMPT_COACH_MODE: "bogus" }), gate);
@@ -235,12 +235,14 @@ test("depth follows the request: simple, medium and high-risk requests get diffe
   const depth = section(out, "Depth follows the request", "A point is missing only");
   assert.match(depth, /Simple \(rename, explain, a typo, one style or condition\): no review, questions or rewrite unless a real ambiguity/);
   assert.match(depth, /Medium \(a filter, a form, an API response, a new interaction\): name only omissions that change the implementation/);
-  assert.match(depth, /High-risk \(money, schema or data migration, permissions, destructive or bulk changes, multi-screen flows, background jobs\): check edge states and side effects; a missing critical fact \(existing data, amounts, who may do it, what is lost\) means stop and rewrite, even when you could guess it/);
+  assert.match(depth, /High-risk \(money, a change to how stored data is kept, such as a schema or format migration with its existing rows, permissions, destructive or bulk changes, multi-screen flows, background jobs\): check edge states and side effects; a critical fact you would have to guess \(policy, amounts, existing data, who may do it, what is lost\) means stop and rewrite, even when your guess is likely right/);
   // The gate lets a single missing critical fact stop high-risk work, while one minor gap never stops simple work.
-  assert.match(out, /or the note names a missing fact in a high-risk request \(money, migration, permissions, deletes\), change nothing yet: give the coach rewrite right after the note and ask, before any file change/);
-  // The old "say what made it good" invited praise on every simple prompt.
+  // The stop is decided with the note, and a note that asks the user for a critical fact stops: "I'll check the code" or "I'll assume" no longer lets risky work go ahead.
+  assert.match(out, /Decide as you write the note, not after reading code: stop when two or more material points, or one critical fact of a high-risk request \(money, stored data, permissions, deletes, bulk changes\), are open, or when the note asks the user for one/);
+  assert.match(out, /a guess \('I'll assume…'\) never settles such a fact/);
+  // A clear simple request gets what made it clear, not praise and not optional tips.
   assert.doesNotMatch(out, /what made it good/);
-  assert.match(out, /no praise/);
+  assert.match(out, /when nothing material is missing, name in a few words what made the request clear \(for example 'file and exact text given'\), with no praise words and no optional tips/);
 });
 
 test("the guidance comes before the generic checklist, and the checklist is marked as generic", () => {
@@ -290,7 +292,7 @@ test("the reminder keeps the adaptive rules, stays short, and compaction brings 
   const later = run("now add sorting by date to the same orders list", dir, env, "r1");
   assert.doesNotMatch(later, /How to judge/);
   assert.match(later, /depth by request; only material points the request and project leave open/);
-  assert.ok(later.length < 700, `reminder is ${later.length} chars`);
+  assert.ok(later.length < 850, `reminder is ${later.length} chars`);
   assert.ok(first.length < 6500, `first prompt is ${first.length} chars`);
   hook({ hook_event_name: "SessionStart", source: "compact", session_id: "r1", cwd: dir }, env);
   const restored = run(LONG, dir, env, "r1");

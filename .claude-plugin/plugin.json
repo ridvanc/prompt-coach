@@ -1,6 +1,6 @@
 {
   "name": "prompt-coach",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "A one-line coach note on every prompt, as deep as the request needs: checks behavior, scope, edge states, side effects, scale and definition of done against your project's own conventions, and offers a rewritten request before Claude starts when points that matter are missing.",
   "author": {
     "name": "ridvanc",

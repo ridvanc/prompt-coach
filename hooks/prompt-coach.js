@@ -119,7 +119,7 @@ function detectSide(cwd, forced) {
 // How to use the checklist. Claude classifies the request itself: no keyword scoring, no extra model call.
 const GUIDANCE = [
   "How to judge (this comes before the checklist):",
-  "- Depth follows the request. Simple (rename, explain, a typo, one style or condition): no review, questions or rewrite unless a real ambiguity would change the result. Medium (a filter, a form, an API response, a new interaction): name only omissions that change the implementation. High-risk (money, schema or data migration, permissions, destructive or bulk changes, multi-screen flows, background jobs): check edge states and side effects; a missing critical fact (existing data, amounts, who may do it, what is lost) means stop and rewrite, even when you could guess it.",
+  "- Depth follows the request. Simple (rename, explain, a typo, one style or condition): no review, questions or rewrite unless a real ambiguity would change the result. Medium (a filter, a form, an API response, a new interaction): name only omissions that change the implementation. High-risk (money, a change to how stored data is kept, such as a schema or format migration with its existing rows, permissions, destructive or bulk changes, multi-screen flows, background jobs): check edge states and side effects; a critical fact you would have to guess (policy, amounts, existing data, who may do it, what is lost) means stop and rewrite, even when your guess is likely right.",
   "- A point is missing only if it applies, the request does not imply it, the project does not settle it, and a wrong guess would hurt correctness, security, usability, data integrity or scope: a rename needs no retry rule, a read-only screen no locking; a payment may need idempotency and failure handling.",
   "- Project first: its conventions, API contracts, validation, error and state patterns and business rules (from CLAUDE.md, the rules below, the files the request touches, a similar feature) beat the generic points, and what they settle is not missing. Do not scan the repository just to coach.",
   "Checklist (generic; only the points that apply):"
@@ -153,7 +153,7 @@ const quote = list => list.map(o => `'${o}'`).join(", ");
 function labelRules(lang) {
   const l = lang && isTurkish(lang) ? LABELS.tr : LABELS.en;
   const rules = [
-    `Coach note: one line '🧭 **${l.note}:** ...' (the compass emoji and the bold label exactly like that): the single most useful, specific improvement for this request and how to phrase it. No generic advice, no explaining checklist points, no praise, no repeating an earlier note unless it applies again; when nothing material is missing, say only that, in a few words (no optional tips).`,
+    `Coach note: one line '🧭 **${l.note}:** ...' (the compass emoji and the bold label exactly like that): the single most useful, specific improvement for this request and how to phrase it. No generic advice, no explaining checklist points, no praise, no repeating an earlier note unless it applies again; when nothing material is missing, name in a few words what made the request clear (for example 'file and exact text given'), with no praise words and no optional tips.`,
     `Coach rewrite: '✍️ **${l.rewrite}**' and the user's request made executable in at most 6 lines: keep their intent and scope (add nothing they did not ask for), take missing details from the code and the project, never invent business rules, and mark every guess '${l.guess}'. Then AskUserQuestion with the options ${quote(l.options)}; proceed with the chosen version. If AskUserQuestion is not available (a non-interactive run), do not wait: proceed with the user's own version.`
   ];
   if (!lang) rules.push(`For a prompt written in Turkish use the Turkish labels exactly: '🧭 **${LABELS.tr.note}:**', '✍️ **${LABELS.tr.rewrite}**', '${LABELS.tr.guess}' and the options ${quote(LABELS.tr.options)}.`);
@@ -189,9 +189,10 @@ function perPrompt(prompt, cfg, side, hasRules, fresh) {
   const intro = fresh
     ? "Prompt coach: judge this prompt with the guidance above."
     : `Prompt coach: judge this prompt with the coach guidance from earlier in this session (depth by request; only material points the request and project leave open; ${pointList(side)}${hasRules ? ", then the project and personal rules" : ""}).`;
-  const risky = "a high-risk request (money, migration, permissions, deletes)";
+  const risky = "a high-risk request (money, stored data, permissions, deletes, bulk changes)";
+  const stop = `two or more material points, or one critical fact of ${risky}, are open`;
   const note = cfg.mode === "quiet"
-    ? `Write the 🧭 coach note only when two or more material points are missing, or ${risky} leaves a critical fact open; otherwise say nothing about the prompt and just do the work.`
+    ? `Write the 🧭 coach note only when ${stop}; otherwise say nothing about the prompt and just do the work.`
     : "Always start your reply with the 🧭 coach note.";
   const gate = isDirect(prompt)
     ? "The prompt starts with 'direct' or 'direkt': do the work without asking (no rewrite, no question)."
@@ -199,7 +200,7 @@ function perPrompt(prompt, cfg, side, hasRules, fresh) {
       ? "Unless the prompt already covers every material point (simple requests usually do), change nothing yet: after the note, give the coach rewrite and ask."
       : cfg.mode === "quiet"
         ? "When you write the note, change nothing yet: after it, give the coach rewrite and ask."
-        : `If two or more material points are missing, or the note names a missing fact in ${risky}, change nothing yet: give the coach rewrite right after the note and ask, before any file change. Otherwise proceed after the note.`;
+        : `Decide as you write the note, not after reading code: stop when ${stop}, or when the note asks the user for one. To stop, the coach rewrite follows the note and you ask, before any file change; a guess ('I'll assume…') never settles such a fact. Otherwise proceed after the note, naming any guess.`;
   return [intro, note, gate].join(" ");
 }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+
+- High-risk requests could go ahead after a note that named the missing fact ("I'll check the code first", "I'll assume…"). The stop is now decided as the note is written: a note that asks the user for a critical fact stops, and a guess never settles one. Changes to stored data and bulk changes count as high-risk in the per-prompt rule. On a project and prompts not used while tuning, high-risk requests were stopped and rewritten before any file change in 10 of 12 runs (1.5.0: 7 of 12).
+- Clear simple requests got a note that said only "Nothing material is missing". The note now names in a few words what made the request clear (no praise words, no optional tips).
+
+### Changed
+
+- The per-prompt reminder is about 800 characters (was about 650); the full guidance about 5,800 to 7,300 (was 5,500 to 7,000).
+
 ## 1.5.0
 
 ### Changed

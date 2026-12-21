@@ -14,7 +14,7 @@ Most rework with AI does not come from bad code. It comes from a request that ne
 
 <p align="center"><img src="assets/demo-en.svg" alt="Claude replies with a Coach note, a rewritten request and three choices" width="720"></p>
 
-Every reply starts with a **🧭 Coach note**: the one thing that would make your request stronger, or a few words when nothing that matters is missing. When two or more points that matter are missing, or a high-risk request (money, data migration, permissions, deletes) leaves open something costly to guess wrong, Claude stops before touching code, shows **✍️ The coach would write:** with your request made executable (same intent and scope, no invented business rules, guesses marked *(assumption)*), and lets you pick: **Continue with the coach version**, **Continue with mine**, or **I'll edit and resend**.
+Every reply starts with a **🧭 Coach note**: the one thing that would make your request stronger, or, when nothing that matters is missing, a few words on what made it clear. When two or more points that matter are open, or a high-risk request (money, stored data, permissions, deletes, bulk changes) leaves a critical fact open, Claude stops before touching code (a guess does not count as an answer), shows **✍️ The coach would write:** with your request made executable (same intent and scope, no invented business rules, guesses marked *(assumption)*), and lets you pick: **Continue with the coach version**, **Continue with mine**, or **I'll edit and resend**.
 
 Each note teaches you one thing about a request. After a few days you start writing those lines yourself.
 
@@ -35,7 +35,7 @@ Each note teaches you one thing about a request. After a few days you start writ
 
 ### How it judges
 
-- **Depth follows the request.** A rename, an explanation, a typo or a style change gets a short note and no questions. A filter, a form or an API change gets only the omissions that change the implementation. Payments, schema and data migrations, permissions, destructive or bulk changes, multi-screen flows and background jobs get a closer look at edge states and side effects. Claude makes this call itself from the guidance; there is no keyword scoring and no extra model call.
+- **Depth follows the request.** A rename, an explanation, a typo or a style change gets a short note and no questions. A filter, a form or an API change gets only the omissions that change the implementation. Payments, schema and data migrations, permissions, destructive or bulk changes, multi-screen flows and background jobs get a closer look at edge states and side effects, and a stop when a critical fact (policy, amounts, existing data, who may do it, what is lost) is open, even when Claude's guess would likely be right. Claude makes this call itself from the guidance; there is no keyword scoring and no extra model call.
 - **A point that does not apply is not missing.** A point counts only when it applies to the request, the request does not already imply it, the project does not already settle it, and a wrong guess would hurt correctness, security, usability, data integrity or scope. A rename needs no retry rule; a read-only screen needs no locking; a payment may need idempotency and failure handling.
 - **The project comes first.** Claude uses what it already knows or can see cheaply (`CLAUDE.md`, your rules below, the files the request touches, a similar feature) for conventions, API contracts, validation, error handling and business rules. What the project settles is not asked again, and the project's convention wins over the generic points. The hook never sends your code and never scans the repository; Claude only reads what it would read anyway.
 
@@ -111,7 +111,7 @@ The report keeps apart what happened: prompts judged, notes written, prompts the
 
 One script ([hooks/prompt-coach.js](hooks/prompt-coach.js)) on three hooks, and one report skill ([skills/report](skills/report)), no dependencies. Tests: `node --test`. The demo video is drawn by [assets/video/demo.html](assets/video/demo.html); `node assets/video/render.js en` (or `tr`) records it again, with Playwright and ffmpeg.
 
-- `UserPromptSubmit` adds the guidance and the checklist to Claude's context. The full text (about 5,500 to 7,000 characters depending on the side, plus your rules) goes in once per session, with the first prompt the coach judges; later prompts get a short reminder of about 650 characters. No other model call is made.
+- `UserPromptSubmit` adds the guidance and the checklist to Claude's context. The full text (about 5,800 to 7,300 characters depending on the side, plus your rules) goes in once per session, with the first prompt the coach judges; later prompts get a short reminder of about 800 characters. No other model call is made.
 - `SessionStart` sends the full list again after compaction, `/clear` or a resume, when it may no longer be in context.
 - `Stop` records what the coach did for the report, only with `PROMPT_COACH_LOG` on.
 
